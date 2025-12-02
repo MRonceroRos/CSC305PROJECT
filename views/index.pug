@@ -1,5 +1,25 @@
 extends layout
 
 block content
-  h1= title
-  p Welcome to #{title}
+  h1 Home Page
+  p Please enter your ID number and select your role
+  if error
+    p(style='color:red') #{error}
+  
+  form(action='/login' method='POST')
+    div(style='margin-bottom: 15px;')
+      label(for='userId') ID Number:
+      br
+      input(type='text' id='userId' name='userId' required)
+    
+    div(style='margin-bottom: 15px;')
+      label(for='role') Select Role:
+      br
+      select(id='role' name='role' required)
+        option(value='') -- Choose a role --
+        option(value='student') Student
+        option(value='faculty') Faculty
+        option(value='registrar') Registrar
+    
+    div
+      button(type='submit') Login

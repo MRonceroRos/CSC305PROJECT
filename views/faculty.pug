@@ -1,0 +1,35 @@
+extends layout
+
+block content
+  h1 Faculty Page
+  p ID: #{userId}
+  p Name: #{userName}
+  
+  h2 Your Offerings
+  if offeringList && offeringList.length > 0
+    form(method='POST' action='/faculty/select-offering')
+      input(type='hidden' name='facultyId' value=userId)
+      table(border='1')
+        thead
+          tr
+            th Select
+            th Course Number
+            th Term
+            th Year
+        tbody
+          - var i = 0
+          while i < offeringList.length
+            - var item = offeringList[i++]
+            tr
+              td
+                input(type='radio' name='selectedOffering' value=item.OfferNo required)
+              td= item.CourseNo
+              td= item.OffTerm
+              td= item.OffYear
+      br
+      button(type='submit') Edit Grades for Selected Offering
+  else
+    p You are not teaching any courses.
+  
+  p
+    a(href='/') Back to Login

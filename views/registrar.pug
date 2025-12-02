@@ -1,0 +1,62 @@
+extends layout
+
+block content
+  h1 Registrar Page
+  p ID: #{userId}
+  p Role: #{userName}
+  
+  h2 Offerings Scheduled for Winter 2025
+  
+  h3 Add New Offering
+  form(method='POST' action='/registrar/add-offering')
+    input(type='hidden' name='registrarId' value=userId)
+    p
+      label Course Number: 
+      input(type='text' name='courseNo' required)
+    p
+      label Course Title: 
+      input(type='text' name='crsDesc' required)
+    p
+      label Instructor SSN: 
+      input(type='text' name='facSSN' required)
+    p
+      label Credit Hours: 
+      input(type='number' name='crsUnits' min='0' step='1' required)
+    button(type='submit') Add Offering
+  
+  h3 Existing Offerings
+  if offerings && offerings.length > 0
+    table(border='1')
+      thead
+        tr
+          th Course Number
+          th Course Title
+          th Instructor
+          th Instructor SSN
+          th Credit Hours
+          th Actions
+      tbody
+        - var i = 0
+        while i < offerings.length
+          - var o = offerings[i++]
+          tr
+            td= o.CourseNo
+            td= o.CrsDesc
+            td= o.instructor_name || 'TBA'
+            td= o.instructor_ssn || 'TBA'
+            td= o.CrsUnits
+            td
+              form(method='POST' action='/registrar/edit-offering')
+                input(type='hidden' name='registrarId' value=userId)
+                input(type='hidden' name='offerNo' value=o.OfferNo)
+                button(type='submit') Edit
+              | &nbsp;
+              form(method='POST' action='/registrar/cancel-offering' onsubmit='return confirm("Are you sure?");')
+                input(type='hidden' name='registrarId' value=userId)
+                input(type='hidden' name='offerNo' value=o.OfferNo)
+                button(type='submit') Cancel
+  else
+    p No offerings scheduled for Winter 2025.
+  
+  p
+    a(href='/') Back to Login

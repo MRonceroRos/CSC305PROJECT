@@ -1,0 +1,67 @@
+extends layout
+
+block content
+  h1 Student Page
+  p ID: #{userId}
+  p Name: #{userName}
+  
+  h2 Your Enrolled Courses
+  if enrolledCourses && enrolledCourses.length > 0
+    table(border='1')
+      thead
+        tr
+          th Course Number
+          th Term
+          th Year
+          th Instructor
+          th Grade
+      tbody
+        - var i = 0
+        while i < enrolledCourses.length
+          - var course = enrolledCourses[i++]
+          tr
+            td= course.CourseNo
+            td= course.OffTerm
+            td= course.OffYear
+            td= course.instructor_name || 'N/A'
+            td= course.EnrGrade || 'N/A'
+  else
+    p You are not enrolled in any courses.
+  
+  h2 Courses Available for Winter 2025
+  if upcomingCourses && upcomingCourses.length > 0
+    table(border='1')
+      thead
+        tr
+          th Course Number
+          th Course Title
+          th Instructor
+          th Credit Hours
+          th Status
+          th Action
+      tbody
+        - var j = 0
+        while j < upcomingCourses.length
+          - var course = upcomingCourses[j++]
+          tr
+            td= course.CourseNo
+            td= course.CrsDesc
+            td= course.instructor_name || 'TBA'
+            td= course.CrsUnits
+            td= course.is_enrolled ? 'Enrolled' : 'Not Enrolled'
+            td
+              if course.is_enrolled
+                form(method='POST' action='/student/drop' onsubmit='return confirm("Are you sure?");')
+                  input(type='hidden' name='studentId' value=userId)
+                  input(type='hidden' name='offerNo' value=course.OfferNo)
+                  button(type='submit') Drop
+              else
+                form(method='POST' action='/student/enroll')
+                  input(type='hidden' name='studentId' value=userId)
+                  input(type='hidden' name='offerNo' value=course.OfferNo)
+                  button(type='submit') Enroll
+  else
+    p No courses available for Winter 2025.
+  
+  p
+    a(href='/') Back to Login

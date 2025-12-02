@@ -1,0 +1,33 @@
+extends layout
+
+block content
+  h1 Edit Offering
+  p Registrar ID: #{registrarId}
+  
+  h2 Offering Details
+  p Course Number: #{offering.CourseNo}
+  
+  form(method='POST' action='/registrar/update-offering')
+    input(type='hidden' name='registrarId' value=registrarId)
+    input(type='hidden' name='offerNo' value=offering.OfferNo)
+    input(type='hidden' name='courseNo' value=offering.CourseNo)
+    
+    p
+      label Course Title:
+      br
+      input(type='text' name='crsDesc' value=offering.CrsDesc || '' required)
+    
+    p
+      label Instructor SSN:
+      br
+      input(type='text' name='facSSN' value=offering.FacSSN || '' required)
+    
+    p
+      label Credit Hours:
+      br
+      input(type='number' name='crsUnits' value=offering.CrsUnits || '' min='0' step='1' required)
+    
+    br
+    button(type='submit') Update Offering
+    | &nbsp;
+    a(href='/registrar/' + registrarId) Cancel

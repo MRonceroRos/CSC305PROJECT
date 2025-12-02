@@ -1,0 +1,37 @@
+extends layout
+
+block content
+  h1 Edit Grades
+  p Faculty ID: #{facultyId}
+  p Offering: #{offering.CourseNo} - #{offering.OffTerm} #{offering.OffYear}
+  
+  h2 Enrolled Students
+  if students && students.length > 0
+    form(method='POST' action='/faculty/update-grades')
+      input(type='hidden' name='facultyId' value=facultyId)
+      input(type='hidden' name='offerNo' value=offering.OfferNo)
+      table(border='1')
+        thead
+          tr
+            th Student ID
+            th Student Name
+            th Current Grade
+            th New Grade
+        tbody
+          - var i = 0
+          while i < students.length
+            - var s = students[i++]
+            tr
+              td= s.StdSSN
+              td= s.StdFirstName + ' ' + s.StdLastName
+              td= s.EnrGrade || 'N/A'
+              td
+                input(type='text' name='grade_' + s.StdSSN maxlength='4')
+      br
+      button(type='submit') Update Grades
+      | &nbsp;
+      a(href='/faculty/' + facultyId) Cancel
+  else
+    p No students enrolled in this offering.
+    br
+    a(href='/faculty/' + facultyId) Back to Faculty Portal
