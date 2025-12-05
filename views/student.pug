@@ -28,7 +28,7 @@ block content
   else
     p You are not enrolled in any courses.
   
-  h2 Courses Available for Winter 2025
+  h2 Courses Available for Winter 2026
   if upcomingCourses && upcomingCourses.length > 0
     table(border='1')
       thead
@@ -61,7 +61,7 @@ block content
                   input(type='hidden' name='offerNo' value=course.OfferNo)
                   button(type='submit') Enroll
   else
-    p No courses available for Winter 2025.
+    p No courses available for Winter 2026.
   
   p
     a(href='/') Back to Login

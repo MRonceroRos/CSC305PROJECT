@@ -91,7 +91,7 @@ function getEnrolledCourses(req, res, next) {
 }
 
 /*
- * Query for courses offered in Winter 2025.
+ * Query for courses offered in Winter 2026.
  * Store in req.app.locals.upcomingCourses and call renderStudentPage next.
  */
 function getUpcomingCourses(req, res, next) {
@@ -107,7 +107,7 @@ function getUpcomingCourses(req, res, next) {
     JOIN Course c ON o.CourseNo = c.CourseNo
     LEFT JOIN Faculty f ON o.FacSSN = f.FacSSN
     LEFT JOIN Enrollment e ON o.OfferNo = e.OfferNo AND e.StdSSN = ?
-    WHERE o.OffTerm = 'Winter' AND o.OffYear = 2025
+    WHERE UPPER(o.OffTerm) = 'WINTER' AND o.OffYear = 2026
     ORDER BY c.CourseNo
   `;
   
@@ -197,7 +197,7 @@ router.get('/registrar/:id', function(req, res, next) {
 });
 
 /*
- * Query for offerings scheduled for Winter 2025.
+ * Query for offerings scheduled for Winter 2026.
  * Store in req.app.locals.offerings and call getRegistrarCourses next.
  */
 function getRegistrarOfferings(req, res, next) {
@@ -210,12 +210,15 @@ function getRegistrarOfferings(req, res, next) {
       c.CourseNo,
       c.CrsDesc,
       c.CrsUnits,
+      o.OffLocation,
+      o.OffTime,
+      o.OffDays,
       f.FacFirstName || ' ' || f.FacLastName AS instructor_name,
       f.FacSSN AS instructor_ssn
     FROM Offering o
     JOIN Course c ON o.CourseNo = c.CourseNo
     LEFT JOIN Faculty f ON o.FacSSN = f.FacSSN
-    WHERE o.OffTerm = 'Winter' AND o.OffYear = 2025
+    WHERE UPPER(o.OffTerm) = 'WINTER' AND o.OffYear = 2026
     ORDER BY c.CourseNo
   `;
   
@@ -247,6 +250,22 @@ function getRegistrarCourses(req, res, next) {
       throw err;
     }
     req.app.locals.courses = rows;
+    getFacultyList(req, res, next);
+  });
+}
+
+function getFacultyList(req, res, next) {
+  let sql = `
+    SELECT FacSSN, FacFirstName || ' ' || FacLastName AS name
+    FROM Faculty
+    ORDER BY FacLastName, FacFirstName
+  `;
+  
+  req.app.locals.db.all(sql, [], (err, rows) => {
+    if (err) {
+      throw err;
+    }
+    req.app.locals.facultyList = rows;
     renderRegistrarPage(req, res, next);
   });
 }
@@ -261,7 +280,8 @@ function renderRegistrarPage(req, res, next) {
       userId: req.app.locals.registrarId,
       userName: 'Registrar',
       offerings: req.app.locals.offerings,
-      courses: req.app.locals.courses
+      courses: req.app.locals.courses,
+      facultyList: req.app.locals.facultyList
     });
   });
 }
@@ -327,7 +347,7 @@ function getOfferingForEdit(req, res, next) {
   req.app.locals.db = dbopen(dbPath);
   
   let sql = `
-    SELECT o.OfferNo, o.CourseNo, o.FacSSN, c.CrsDesc, c.CrsUnits
+    SELECT o.OfferNo, o.CourseNo, o.FacSSN, o.OffLocation, o.OffTime, o.OffDays, c.CrsDesc, c.CrsUnits
     FROM Offering o
     JOIN Course c ON o.CourseNo = c.CourseNo
     WHERE o.OfferNo = ?
@@ -336,6 +356,19 @@ function getOfferingForEdit(req, res, next) {
   req.app.locals.db.get(sql, [req.app.locals.editOfferNo], (err, row) => {
     if (err) throw err;
     req.app.locals.offeringToEdit = row;
+    getFacultyListForEdit(req, res, next);
+  });
+}
+
+function getFacultyListForEdit(req, res, next) {
+  let sql = `
+    SELECT FacSSN, FacFirstName || ' ' || FacLastName AS name
+    FROM Faculty
+    ORDER BY FacLastName, FacFirstName
+  `;
+  req.app.locals.db.all(sql, [], (err, rows) => {
+    if (err) throw err;
+    req.app.locals.facultyList = rows;
     renderEditOfferingPage(req, res, next);
   });
 }
@@ -347,7 +380,8 @@ function renderEditOfferingPage(req, res, next) {
   dbclose(req.app.locals.db, () => {
     res.render('edit-offering', {
       registrarId: req.app.locals.registrarId,
-      offering: req.app.locals.offeringToEdit
+      offering: req.app.locals.offeringToEdit,
+      facultyList: req.app.locals.facultyList
     });
   });
 }
@@ -404,60 +438,57 @@ router.post('/registrar/add-offering', function(req, res, next) {
   const registrarId = req.body.registrarId;
   const dbPath = path.join(__dirname, '../public/univdb.sqli');
   const db = dbopen(dbPath);
+  const desiredOfferNo = parseInt(req.body.offerNo, 10);
+  const courseNo = req.body.courseNo;
+  const facSSN = req.body.facSSN || null;
+  const location = req.body.location || null;
+  const offTime = req.body.offTime || null;
+  const offDays = req.body.offDays || null;
   
-  // First check if course exists; if not, create it; if yes, update it
+  if (!desiredOfferNo || Number.isNaN(desiredOfferNo)) {
+    dbclose(db, () => res.redirect('/registrar/' + registrarId));
+    return;
+  }
+
+  // Ensure course exists; if not, fail fast
   let checkCourseSql = 'SELECT CourseNo FROM Course WHERE CourseNo = ?';
-  db.get(checkCourseSql, [req.body.courseNo], (err, row) => {
-    if (err) throw err;
-    
-    if (!row) {
-      // Course doesn't exist, insert it
-      let insertCourseSql = 'INSERT INTO Course (CourseNo, CrsDesc, CrsUnits) VALUES (?, ?, ?)';
-      db.run(insertCourseSql, [
-        req.body.courseNo,
-        req.body.crsDesc,
-        parseInt(req.body.crsUnits, 10)
-      ], (err) => {
-        if (err) throw err;
-        insertOffering();
-      });
-    } else {
-      // Course exists, update it with new title and credit hours
-      let updateCourseSql = 'UPDATE Course SET CrsDesc = ?, CrsUnits = ? WHERE CourseNo = ?';
-      db.run(updateCourseSql, [
-        req.body.crsDesc,
-        parseInt(req.body.crsUnits, 10),
-        req.body.courseNo
-      ], (err) => {
-        if (err) throw err;
-        insertOffering();
-      });
+  db.get(checkCourseSql, [courseNo], (err, row) => {
+    if (err) {
+      dbclose(db, () => res.redirect('/registrar/' + registrarId));
+      return;
     }
-  });
-  
-  function insertOffering() {
-    // Get the next OfferNo
-    db.get('SELECT MAX(OfferNo) as maxNo FROM Offering', [], (err, row) => {
-      if (err) throw err;
-      const nextOfferNo = (row && row.maxNo) ? row.maxNo + 1 : 1;
-      
+    if (!row) {
+      // No automatic course creation; redirect
+      dbclose(db, () => res.redirect('/registrar/' + registrarId));
+      return;
+    }
+
+    // Check if OfferNo already used
+    db.get('SELECT 1 FROM Offering WHERE OfferNo = ?', [desiredOfferNo], (err2, exists) => {
+      if (err2 || exists) {
+        dbclose(db, () => res.redirect('/registrar/' + registrarId));
+        return;
+      }
+
       let sql = `
         INSERT INTO Offering (OfferNo, CourseNo, OffTerm, OffYear, FacSSN, OffLocation, OffTime, OffDays)
-        VALUES (?, ?, 'Winter', 2025, ?, NULL, NULL, NULL)
+        VALUES (?, ?, 'WINTER', 2026, ?, ?, ?, ?)
       `;
       
       db.run(sql, [
-        nextOfferNo,
-        req.body.courseNo,
-        req.body.facSSN
-      ], (err) => {
-        if (err) throw err;
+        desiredOfferNo,
+        courseNo,
+        facSSN,
+        location,
+        offTime,
+        offDays
+      ], (err3) => {
         dbclose(db, () => {
           res.redirect('/registrar/' + registrarId);
         });
       });
     });
-  }
+  });
 });
 
 // Registrar: Cancel offering
@@ -488,29 +519,25 @@ router.post('/registrar/edit-offering', function(req, res, next) {
 router.post('/registrar/update-offering', function(req, res, next) {
   const registrarId = req.body.registrarId;
   const offerNo = req.body.offerNo;
-  const courseNo = req.body.courseNo;
   const dbPath = path.join(__dirname, '../public/univdb.sqli');
   const db = dbopen(dbPath);
   
-  // First update the Course table
-  let updateCourseSql = 'UPDATE Course SET CrsDesc = ?, CrsUnits = ? WHERE CourseNo = ?';
-  db.run(updateCourseSql, [
-    req.body.crsDesc,
-    parseInt(req.body.crsUnits, 10),
-    courseNo
+  let updateOfferingSql = `
+    UPDATE Offering 
+    SET FacSSN = ?, OffLocation = ?, OffTime = ?, OffDays = ?
+    WHERE OfferNo = ?
+  `;
+
+  db.run(updateOfferingSql, [
+    req.body.facSSN || null,
+    req.body.location || null,
+    req.body.offTime || null,
+    req.body.offDays || null,
+    offerNo
   ], (err) => {
     if (err) throw err;
-    
-    // Then update the Offering table
-    let updateOfferingSql = 'UPDATE Offering SET FacSSN = ? WHERE OfferNo = ?';
-    db.run(updateOfferingSql, [
-      req.body.facSSN,
-      offerNo
-    ], (err) => {
-      if (err) throw err;
-      dbclose(db, () => {
-        res.redirect('/registrar/' + registrarId);
-      });
+    dbclose(db, () => {
+      res.redirect('/registrar/' + registrarId);
     });
   });
 });

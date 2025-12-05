@@ -5,46 +5,31 @@ block content
   p ID: #{userId}
   p Role: #{userName}
   
-  h2 Offerings Scheduled for Winter 2025
-  
-  h3 Add New Offering
-  form(method='POST' action='/registrar/add-offering')
-    input(type='hidden' name='registrarId' value=userId)
-    p
-      label Course Number: 
-      input(type='text' name='courseNo' required)
-    p
-      label Course Title: 
-      input(type='text' name='crsDesc' required)
-    p
-      label Instructor SSN: 
-      input(type='text' name='facSSN' required)
-    p
-      label Credit Hours: 
-      input(type='number' name='crsUnits' min='0' step='1' required)
-    button(type='submit') Add Offering
+  h2 Offerings Scheduled for Winter 2026
   
   h3 Existing Offerings
   if offerings && offerings.length > 0
     table(border='1')
       thead
         tr
-          th Course Number
-          th Course Title
+          th Offering #
+          th Course #
           th Instructor
-          th Instructor SSN
-          th Credit Hours
+          th Location
+          th Time
+          th days
           th Actions
       tbody
         - var i = 0
         while i < offerings.length
           - var o = offerings[i++]
           tr
+            td= o.OfferNo
             td= o.CourseNo
-            td= o.CrsDesc
             td= o.instructor_name || 'TBA'
-            td= o.instructor_ssn || 'TBA'
-            td= o.CrsUnits
+            td= o.OffLocation || 'TBA'
+            td= o.OffTime || 'TBA'
+            td= o.OffDays || 'TBA'
             td
               form(method='POST' action='/registrar/edit-offering')
                 input(type='hidden' name='registrarId' value=userId)
@@ -55,8 +40,57 @@ block content
                 input(type='hidden' name='registrarId' value=userId)
                 input(type='hidden' name='offerNo' value=o.OfferNo)
                 button(type='submit') Cancel
+        
+
+        tr
+          form(method='POST' action='/registrar/add-offering')
+            input(type='hidden' name='registrarId' value=userId)
+            td
+              input(type='number' name='offerNo' required)
+            td
+              select(name='courseNo' required)
+                option(value='' disabled selected) Select course
+                - var cIdx = 0
+                while cIdx < courses.length
+                  - var c = courses[cIdx++]
+                  option(value=c.CourseNo)= c.CourseNo + ' - ' + c.CrsDesc + ' (' + c.CrsUnits + ' cr)'
+            td
+              select(name='facSSN' required)
+                option(value='' disabled selected) Select instructor
+                - var fIdx = 0
+                while fIdx < facultyList.length
+                  - var f = facultyList[fIdx++]
+                  option(value=f.FacSSN)= f.name + ' (' + f.FacSSN + ')'
+            td
+              input(type='text' name='location')
+            td
+              input(type='text' name='offTime')
+            td
+              input(type='text' name='offDays')
+            td
+              button(type='submit') Add
   else
-    p No offerings scheduled for Winter 2025.
+    p No offerings scheduled for Winter 2026.
+
+  h3 Courses
+  if courses && courses.length > 0
+    table(border='1')
+      thead
+        tr
+          th Course Number
+          th Course Title
+          th Credit Hours
+      tbody
+        - var k = 0
+        while k < courses.length
+          - var course = courses[k++]
+          tr
+            td= course.CourseNo
+            td= course.CrsDesc
+            td= course.CrsUnits
+  else
+    p No courses available.
+
   
   p
     a(href='/') Back to Login

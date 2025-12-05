@@ -5,27 +5,41 @@ block content
   p Registrar ID: #{registrarId}
   
   h2 Offering Details
+  p Offering Number: #{offering.OfferNo}
   p Course Number: #{offering.CourseNo}
   
   form(method='POST' action='/registrar/update-offering')
     input(type='hidden' name='registrarId' value=registrarId)
     input(type='hidden' name='offerNo' value=offering.OfferNo)
-    input(type='hidden' name='courseNo' value=offering.CourseNo)
     
     p
+      label Instructor: 
+      br
+      select(name='facSSN' required)
+        option(value='' disabled selected) -- Select Instructor --
+        - var i = 0
+        while i < facultyList.length 
+          - var f = facultyList[i++]
+          option(value=f.FacSSN selected=(f.FacSSN === offering.FacSSN))= f.name + ' (' + f.FacSSN + ')'
       label Course Title:
       br
       input(type='text' name='crsDesc' value=offering.CrsDesc || '' required)
     
     p
-      label Instructor SSN:
+      label Location:
       br
-      input(type='text' name='facSSN' value=offering.FacSSN || '' required)
+      input(type='text' name='location' value=offering.OffLocation || '')
     
     p
-      label Credit Hours:
+      label Time:
       br
-      input(type='number' name='crsUnits' value=offering.CrsUnits || '' min='0' step='1' required)
+      input(type='text' name='offTime' value=offering.OffTime || '')
+
+    p 
+      label Days:
+      br
+      input(type='text' name='offDays' value=offering.OffDays || '')
+
     
     br
     button(type='submit') Update Offering
